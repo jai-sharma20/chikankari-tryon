@@ -1203,20 +1203,65 @@ body {
 }
 
 .tryon-bottom-dock {
-  pointer-events: auto;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
 }
 
 .tryon-controls-card {
+  pointer-events: auto;
+  width: 100%;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--hairline);
   border-radius: 14px;
-  padding: 11px 14px;
+  padding: 9px 14px 11px;
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.tryon-controls-card.is-collapsed {
+  width: auto;
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.controls-collapse-btn {
+  appearance: none;
+  background: transparent;
+  border: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--maroon);
+  cursor: pointer;
+}
+
+.controls-chevron {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.tryon-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.shutter-row {
+  pointer-events: auto;
+  width: 100%;
 }
 
 .slider-row {

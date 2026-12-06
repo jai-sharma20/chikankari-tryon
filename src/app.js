@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=8';
-import { GestureEngine } from './gestureEngine.js?v=8';
-import { ChestTryOnController } from './chestTryOnController.js?v=8';
-import { SnapCaptureService } from './snapCaptureService.js?v=8';
-import { AudioNarrator } from './audioNarrator.js?v=8';
+import { QUIZ_DATA } from './quizData.js?v=9';
+import { GestureEngine } from './gestureEngine.js?v=9';
+import { ChestTryOnController } from './chestTryOnController.js?v=9';
+import { SnapCaptureService } from './snapCaptureService.js?v=9';
+import { AudioNarrator } from './audioNarrator.js?v=9';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -41,7 +41,9 @@ class ChikankariDiscoveryApp {
 
     this.hasLiveVideo = false;
     this.hasFallbackImage = false;
+    this.facingMode = 'user';
     this.mirrored = true;
+    this.controlsExpanded = false;
 
     this.faceLandmarker = null;
     this.poseLandmarker = null;
@@ -75,6 +77,7 @@ class ChikankariDiscoveryApp {
 
       topBar: document.getElementById('topBar'),
       phaseLabel: document.getElementById('phaseLabel'),
+      switchCameraBtn: document.getElementById('switchCameraBtn'),
       openGuideBtn: document.getElementById('openGuideBtn'),
       recenterHeadBtn: document.getElementById('recenterHeadBtn'),
       skipToTryOnBtn: document.getElementById('skipToTryOnBtn'),
@@ -122,6 +125,10 @@ class ChikankariDiscoveryApp {
       tryonView: document.getElementById('tryonView'),
       tryonTopChipRow: document.querySelector('.tryon-top-chip-row'),
       tryonBottomDock: document.querySelector('.tryon-bottom-dock'),
+      tryonControlsCard: document.getElementById('tryonControlsCard'),
+      toggleControlsBtn: document.getElementById('toggleControlsBtn'),
+      controlsChevron: document.getElementById('controlsChevron'),
+      tryonControlsBody: document.getElementById('tryonControlsBody'),
       poseStatusText: document.getElementById('poseStatusText'),
       scaleSlider: document.getElementById('scaleSlider'),
       scaleValue: document.getElementById('scaleValue'),
@@ -168,6 +175,12 @@ class ChikankariDiscoveryApp {
       this.gestureEngine.recalibrateNeutral();
       this.gestureEngine.resetSelection();
       this._setState(STATES.QUIZ);
+    });
+
+    this.dom.switchCameraBtn.addEventListener('click', () => this.switchCamera());
+
+    this.dom.toggleControlsBtn.addEventListener('click', () => {
+      this._setControlsExpanded(!this.controlsExpanded);
     });
 
     this.dom.openGuideBtn.addEventListener('click', () => {
@@ -429,8 +442,10 @@ class ChikankariDiscoveryApp {
 
       this.hasLiveVideo = true;
       this.hasFallbackImage = false;
+      this.facingMode = 'user';
       this.mirrored = true;
 
+      this.dom.webcamVideo.classList.add('is-mirrored');
       this.dom.webcamVideo.classList.remove('hidden');
       this.dom.fallbackPhoto.classList.add('hidden');
       this.dom.textileFallbackCard.classList.add('hidden');
@@ -629,24 +644,90 @@ class ChikankariDiscoveryApp {
     if (nextState === STATES.QUIZ) {
       this.dom.phaseLabel.textContent = `0${this.questionIndex + 1} / 0${QUIZ_DATA.length}`;
       this.dom.skipToTryOnBtn.textContent = 'Try-On';
+      this.dom.switchCameraBtn.classList.toggle('hidden', !this.hasLiveVideo);
       this.dom.openGuideBtn.classList.remove('hidden');
       this.dom.recenterHeadBtn.classList.toggle('hidden', !this.hasLiveVideo);
     } else if (nextState === STATES.ONBOARDING) {
       this.dom.phaseLabel.textContent = 'Guide';
       this.dom.skipToTryOnBtn.textContent = 'Try-On';
+      this.dom.switchCameraBtn.classList.add('hidden');
       this.dom.openGuideBtn.classList.add('hidden');
       this.dom.recenterHeadBtn.classList.add('hidden');
     } else if (nextState === STATES.TRYON) {
       this.dom.phaseLabel.textContent = 'Virtual Try-On';
       this.dom.skipToTryOnBtn.textContent = 'Quiz';
+      this.dom.switchCameraBtn.classList.toggle('hidden', !this.hasLiveVideo);
       this.dom.openGuideBtn.classList.add('hidden');
       this.dom.recenterHeadBtn.classList.add('hidden');
       this._resizeTryOnCanvas();
       this._syncTryOnSliders();
     } else if (nextState === STATES.FEEDBACK) {
+      this.dom.switchCameraBtn.classList.add('hidden');
       this.dom.openGuideBtn.classList.add('hidden');
       this.dom.recenterHeadBtn.classList.add('hidden');
       this.modalConfirmReadyAtMs = Infinity;
+    }
+  }
+
+  _setControlsExpanded(expanded) {
+    this.controlsExpanded = Boolean(expanded);
+    this.dom.tryonControlsCard.classList.toggle('is-collapsed', !this.controlsExpanded);
+    this.dom.tryonControlsBody.classList.toggle('hidden', !this.controlsExpanded);
+    this.dom.toggleControlsBtn.setAttribute('aria-expanded', String(this.controlsExpanded));
+    this.dom.controlsChevron.textContent = this.controlsExpanded ? '▾' : '▴';
+  }
+
+  async switchCamera() {
+    if (!this.hasLiveVideo || !navigator.mediaDevices?.getUserMedia) return;
+
+    const prevMode = this.facingMode;
+    const nextMode = prevMode === 'user' ? 'environment' : 'user';
+    const prevStream = this.dom.webcamVideo.srcObject;
+
+    this.dom.switchCameraBtn.disabled = true;
+    this.dom.switchCameraBtn.textContent = 'Switching…';
+
+    try {
+      if (prevStream && typeof prevStream.getTracks === 'function') {
+        prevStream.getTracks().forEach((track) => track.stop());
+      }
+
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: nextMode },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+
+      this.dom.webcamVideo.srcObject = newStream;
+      await this.dom.webcamVideo.play();
+
+      this.facingMode = nextMode;
+      this.mirrored = nextMode === 'user';
+      this.dom.webcamVideo.classList.toggle('is-mirrored', this.mirrored);
+      this.lastVideoTime = -1;
+
+      this.gestureEngine.recalibrateNeutral();
+      this.tryOnController.anchorX = null;
+      this.tryOnController.anchorY = null;
+    } catch (err) {
+      console.warn('Camera switch fallback:', err?.message || err);
+      // Attempt to restore previous camera if target camera unavailable
+      try {
+        const restoreStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: prevMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        this.dom.webcamVideo.srcObject = restoreStream;
+        await this.dom.webcamVideo.play();
+      } catch {
+        // Ignore restore error
+      }
+    } finally {
+      this.dom.switchCameraBtn.disabled = false;
+      this.dom.switchCameraBtn.textContent = 'Flip Cam';
     }
   }
 

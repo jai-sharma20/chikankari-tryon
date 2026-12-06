@@ -18,7 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=8" />
+    <link rel="stylesheet" href="./styles.css?v=9" />
   </head>
   <body>
     <main class="viewport-shell">
@@ -65,6 +65,9 @@
             <span id="phaseLabel" class="micro-label">01 / 05</span>
           </div>
           <div class="top-bar-actions">
+            <button id="switchCameraBtn" class="text-action-btn hidden" type="button" title="Switch front or rear camera">
+              Flip Cam
+            </button>
             <button id="openGuideBtn" class="text-action-btn hidden" type="button" title="How to use head gestures">
               Guide
             </button>
@@ -248,55 +251,68 @@
           </div>
 
           <div class="tryon-bottom-dock">
-            <div class="tryon-controls-card">
-              <div class="slider-row">
-                <label class="slider-label" for="scaleSlider">Scale</label>
-                <input
-                  id="scaleSlider"
-                  type="range"
-                  min="0.45"
-                  max="2.2"
-                  step="0.02"
-                  value="1.0"
-                />
-                <span id="scaleValue" class="slider-val">1.0×</span>
-              </div>
-              <div class="slider-row">
-                <label class="slider-label" for="rotateSlider">Angle</label>
-                <input
-                  id="rotateSlider"
-                  type="range"
-                  min="-45"
-                  max="45"
-                  step="1"
-                  value="0"
-                />
-                <span id="rotateValue" class="slider-val">0°</span>
-              </div>
+            <div class="tryon-controls-card is-collapsed" id="tryonControlsCard">
+              <button
+                id="toggleControlsBtn"
+                class="controls-collapse-btn"
+                type="button"
+                aria-expanded="false"
+                aria-controls="tryonControlsBody"
+              >
+                <span>Adjust Motif</span>
+                <span id="controlsChevron" class="controls-chevron">▴</span>
+              </button>
 
-              <div class="tryon-utility-row">
-                <label class="btn-inline" for="motifUploadInput">
-                  Upload Motif
-                </label>
-                <input
-                  id="motifUploadInput"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  hidden
-                />
+              <div id="tryonControlsBody" class="tryon-controls-body hidden">
+                <div class="slider-row">
+                  <label class="slider-label" for="scaleSlider">Scale</label>
+                  <input
+                    id="scaleSlider"
+                    type="range"
+                    min="0.45"
+                    max="2.2"
+                    step="0.02"
+                    value="1.0"
+                  />
+                  <span id="scaleValue" class="slider-val">1.0×</span>
+                </div>
+                <div class="slider-row">
+                  <label class="slider-label" for="rotateSlider">Angle</label>
+                  <input
+                    id="rotateSlider"
+                    type="range"
+                    min="-45"
+                    max="45"
+                    step="1"
+                    value="0"
+                  />
+                  <span id="rotateValue" class="slider-val">0°</span>
+                </div>
 
-                <label id="fallbackPhotoLabel" class="btn-inline hidden" for="tryonPhotoInput">
-                  Photo
-                </label>
-                <input id="tryonPhotoInput" type="file" accept="image/*" hidden />
+                <div class="tryon-utility-row">
+                  <label class="btn-inline" for="motifUploadInput">
+                    Upload Motif
+                  </label>
+                  <input
+                    id="motifUploadInput"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    hidden
+                  />
 
-                <button id="stampToggleBtn" class="btn-inline is-active" type="button">
-                  Stamp: On
-                </button>
+                  <label id="fallbackPhotoLabel" class="btn-inline hidden" for="tryonPhotoInput">
+                    Photo
+                  </label>
+                  <input id="tryonPhotoInput" type="file" accept="image/*" hidden />
 
-                <button id="resetMotifBtn" class="btn-inline" type="button">
-                  Reset Anchor
-                </button>
+                  <button id="stampToggleBtn" class="btn-inline is-active" type="button">
+                    Stamp: On
+                  </button>
+
+                  <button id="resetMotifBtn" class="btn-inline" type="button">
+                    Reset Anchor
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -344,6 +360,6 @@
       </div>
     </main>
 
-    <script type="module" src="./src/app.js?v=8"></script>
+    <script type="module" src="./src/app.js?v=9"></script>
   </body>
 </html>

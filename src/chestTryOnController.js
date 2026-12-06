@@ -469,7 +469,8 @@ export class ChestTryOnController {
     return {
       hasPoseLock: this.hasPoseLock,
       centerX: clamp(this.anchorX + this.dragOffsetX, 24, stageW - 24),
-      centerY: clamp(this.anchorY + this.dragOffsetY, topSafe + 12, Math.max(topSafe + 12, bottomSafe - 12)),
+      // Allow manual drag freely across the stage (even below the collapsed controls capsule)
+      centerY: clamp(this.anchorY + this.dragOffsetY, 54, Math.max(80, stageH - 78)),
       width: renderWidth,
       height: renderHeight,
       rotationDeg: this.shoulderTiltDeg + this.userRotationDeg
