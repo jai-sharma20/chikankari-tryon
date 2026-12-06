@@ -61,35 +61,35 @@ function clamp(v, min, max) {
 export class GestureEngine {
   constructor(options = {}) {
     this.config = {
-      // Head Roll (Tilt) thresholds in degrees (balanced: responsive yet resists small shifts)
-      initialLatchDeg: 10.5,
-      initialHoldMs: 150,
-      switchLatchDeg: 13.5,
-      switchHoldMs: 170,
-      switchCooldownMs: 420,
+      // Head Roll (Tilt) thresholds in degrees (slower, smoother, deliberate)
+      initialLatchDeg: 13.5,
+      initialHoldMs: 260,
+      switchLatchDeg: 16.5,
+      switchHoldMs: 280,
+      switchCooldownMs: 550,
 
       // Post-latch grace period so selecting an option never confirms in the same motion
-      postLatchConfirmGraceMs: 320,
+      postLatchConfirmGraceMs: 550,
 
-      // Head Pitch (Nod) thresholds in degrees
-      nodDownDeg: 6.8,
-      nodReturnDropDeg: 3.6,
-      nodWindowMs: 720,
-      nodMinMs: 90,
+      // Head Pitch (Nod) thresholds in degrees (resists casual glances at bottom cards)
+      nodDownDeg: 9.0,
+      nodReturnDropDeg: 4.8,
+      nodWindowMs: 780,
+      nodMinMs: 140,
 
       // Adaptive Blink thresholds
-      fastBlinkIgnoreMs: 180,
-      slowBlinkConfirmMs: 420,
+      fastBlinkIgnoreMs: 200,
+      slowBlinkConfirmMs: 460,
       doubleBlinkWindowMs: 950,
-      doubleBlinkMinEachMs: 150,
+      doubleBlinkMinEachMs: 160,
 
       // Post-confirm lock
-      confirmCooldownMs: 950,
+      confirmCooldownMs: 1100,
       ...options
     };
 
-    this.rollFilter = new OneEuroFilter({ minCutoff: 1.5, beta: 0.035, dCutoff: 1.0 });
-    this.pitchFilter = new OneEuroFilter({ minCutoff: 1.8, beta: 0.045, dCutoff: 1.0 });
+    this.rollFilter = new OneEuroFilter({ minCutoff: 0.95, beta: 0.02, dCutoff: 1.0 });
+    this.pitchFilter = new OneEuroFilter({ minCutoff: 1.1, beta: 0.025, dCutoff: 1.0 });
 
     this.resetSession();
   }
@@ -98,7 +98,8 @@ export class GestureEngine {
     this.selectedSide = null; // null | 'LEFT' | 'RIGHT'
     this.latchCandidate = null;
     this.latchCandidateStartMs = 0;
-    this.switchCooldownUntilMs = nowMs + 200;
+    this.latchProgress = 0;
+    this.switchCooldownUntilMs = nowMs + 250;
 
     // Reset transient confirmation trackers
     this.nodState = 'IDLE'; // 'IDLE' | 'NOD_DOWN'
@@ -181,6 +182,8 @@ export class GestureEngine {
       return {
         faceDetected: false,
         selectedSide: this.selectedSide,
+        latchCandidate: null,
+        latchProgress: 0,
         confirmed: false,
         confirmMethod: null,
         blinkProgress: 0,
@@ -191,11 +194,19 @@ export class GestureEngine {
     }
 
     const raw = this.extract3DAngles(matrixData);
-    if (!raw || Number.isNaN(raw.rollDeg) || Number.isNaN(raw.pitchDeg)) {
+    if (
+      !raw ||
+      Number.isNaN(raw.rollDeg) ||
+      Number.isNaN(raw.pitchDeg) ||
+      Math.abs(raw.rollDeg) > 65 ||
+      Math.abs(raw.pitchDeg) > 55
+    ) {
       this.faceDetected = false;
       return {
         faceDetected: false,
         selectedSide: this.selectedSide,
+        latchCandidate: null,
+        latchProgress: 0,
         confirmed: false,
         confirmMethod: null,
         blinkProgress: 0,
@@ -244,6 +255,7 @@ export class GestureEngine {
       this._updateRollLatch(rollRel, now);
     } else if (!allowSelection) {
       this.latchCandidate = null;
+      this.latchProgress = 0;
     }
 
     // 2. Dual-Mode Confirmation (Pitch Nod OR Adaptive Blink)
@@ -278,12 +290,14 @@ export class GestureEngine {
     }
 
     let tiltCue = 'NONE';
-    if (rollRel <= -6.5) tiltCue = 'LEFT';
-    else if (rollRel >= 6.5) tiltCue = 'RIGHT';
+    if (rollRel <= -8.0) tiltCue = 'LEFT';
+    else if (rollRel >= 8.0) tiltCue = 'RIGHT';
 
     return {
       faceDetected: true,
       selectedSide: this.selectedSide,
+      latchCandidate: this.latchCandidate,
+      latchProgress: this.latchProgress,
       confirmed,
       confirmMethod,
       blinkProgress: this.blinkProgress,
@@ -302,17 +316,24 @@ export class GestureEngine {
         if (this.latchCandidate !== candidate) {
           this.latchCandidate = candidate;
           this.latchCandidateStartMs = now;
-        } else if (now - this.latchCandidateStartMs >= this.config.initialHoldMs) {
-          this.selectedSide = candidate;
-          this.latchCandidate = null;
-          this.switchCooldownUntilMs = now + this.config.switchCooldownMs;
-          this.confirmCooldownUntilMs = Math.max(
-            this.confirmCooldownUntilMs,
-            now + this.config.postLatchConfirmGraceMs
-          );
+          this.latchProgress = 0.05;
+        } else {
+          const heldMs = now - this.latchCandidateStartMs;
+          this.latchProgress = clamp(heldMs / this.config.initialHoldMs, 0, 1);
+          if (heldMs >= this.config.initialHoldMs) {
+            this.selectedSide = candidate;
+            this.latchCandidate = null;
+            this.latchProgress = 0;
+            this.switchCooldownUntilMs = now + this.config.switchCooldownMs;
+            this.confirmCooldownUntilMs = Math.max(
+              this.confirmCooldownUntilMs,
+              now + this.config.postLatchConfirmGraceMs
+            );
+          }
         }
       } else {
         this.latchCandidate = null;
+        this.latchProgress = 0;
       }
       return;
     }
@@ -329,23 +350,30 @@ export class GestureEngine {
       if (this.latchCandidate !== oppositeSide) {
         this.latchCandidate = oppositeSide;
         this.latchCandidateStartMs = now;
-      } else if (now - this.latchCandidateStartMs >= this.config.switchHoldMs) {
-        this.selectedSide = oppositeSide;
-        this.latchCandidate = null;
-        this.switchCooldownUntilMs = now + this.config.switchCooldownMs;
-        this.confirmCooldownUntilMs = Math.max(
-          this.confirmCooldownUntilMs,
-          now + this.config.postLatchConfirmGraceMs
-        );
+        this.latchProgress = 0.05;
+      } else {
+        const heldMs = now - this.latchCandidateStartMs;
+        this.latchProgress = clamp(heldMs / this.config.switchHoldMs, 0, 1);
+        if (heldMs >= this.config.switchHoldMs) {
+          this.selectedSide = oppositeSide;
+          this.latchCandidate = null;
+          this.latchProgress = 0;
+          this.switchCooldownUntilMs = now + this.config.switchCooldownMs;
+          this.confirmCooldownUntilMs = Math.max(
+            this.confirmCooldownUntilMs,
+            now + this.config.postLatchConfirmGraceMs
+          );
+        }
       }
     } else {
       this.latchCandidate = null;
+      this.latchProgress = 0;
     }
   }
 
   _updatePitchNod(pitchRel, rollRel, now) {
     // Ignore nod if head is tilted sideways (prevents tilt+nod accidental confirm)
-    if (Math.abs(rollRel) > 10.5) {
+    if (Math.abs(rollRel) > 9.0) {
       this.nodState = 'IDLE';
       return false;
     }

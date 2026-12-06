@@ -203,8 +203,9 @@ export const QUIZ_DATA = [
       sub: 'Early medieval Thanjavur'
     },
     correctSide: 'LEFT',
+    audioSrc: './assets/audio/q1.m4a',
     culturalNote:
-      'Under the Nawabs of Awadh, white-on-white Chikankari flourished as cool, breathable courtly attire, fabled to have been championed by Empress Nur Jahan and refined in Lucknow’s royal karkhanas.',
+      'Under the Nawabs of Awadh, white-on-white Chikankari flourished as cool, breathable courtly attire, championed by Empress Nur Jahan and refined in Lucknow’s royal karkhanas.',
     stitchGuideId: null
   },
   {
@@ -220,8 +221,9 @@ export const QUIZ_DATA = [
       sub: 'Crossed threads behind muslin'
     },
     correctSide: 'RIGHT',
+    audioSrc: './assets/audio/q2.m4a',
     culturalNote:
-      'Bakhiya is worked on the underside of translucent fabric with crisscrossing herringbone stitches, leaving only fine backstitched outlines visible on the front.',
+      'Bakhiya is worked on the underside of translucent fabric with crisscrossing herringbone stitches, leaving only delicate backstitched outlines and a soft shadow visible on the front.',
     stitchGuideId: 'bakhiya'
   },
   {
@@ -237,8 +239,9 @@ export const QUIZ_DATA = [
       sub: 'Long glossy parallel floats'
     },
     correctSide: 'LEFT',
+    audioSrc: './assets/audio/q3.m4a',
     culturalNote:
-      'Named after millet grains (jowar), Phanda forms compact embossed knots that add sculptural relief to flower centers and vine buds.',
+      'Named after millet grains (jowar), Phanda forms compact embossed knots that add sculptural relief to flower centers and delicate vine buds.',
     stitchGuideId: 'phanda'
   },
   {
@@ -254,8 +257,9 @@ export const QUIZ_DATA = [
       sub: 'Warp & weft parted, never cut'
     },
     correctSide: 'RIGHT',
+    audioSrc: './assets/audio/q4.m4a',
     culturalNote:
-      'True Lucknowi Jaali never severs the weave. Artisans gently pry warp and weft threads apart with a needle and bind them in tensioned geometric meshes.',
+      'True Lucknowi Jaali never cuts the cloth. Artisans gently pry warp and weft threads apart with a needle and bind them into airy geometric meshes.',
     stitchGuideId: 'jaali'
   },
   {
@@ -271,8 +275,9 @@ export const QUIZ_DATA = [
       sub: 'Dense silk-and-zari twill'
     },
     correctSide: 'LEFT',
+    audioSrc: './assets/audio/q5.m4a',
     culturalNote:
-      'Featherlight cotton mulmul gives shadow-work stitches room to breathe and glow, turning Lucknow’s scorching summers into an effortless veil of white-on-white craft.',
+      'Featherlight cotton mulmul gives shadow-work stitches room to breathe and glow, turning Lucknow’s warm summers into an effortless veil of white-on-white craft.',
     stitchGuideId: null
   }
 ];

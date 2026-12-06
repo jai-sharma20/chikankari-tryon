@@ -325,8 +325,22 @@ export class ChestTryOnController {
 
   /**
    * Updates chest anchor from MediaPipe PoseLandmarker result and returns render transform.
+   * Keeps motif strictly clear of top/bottom HUD overlays and heavily damped against head-motion jitter.
    */
-  update({ poseResult, videoW, videoH, stageW, stageH, mirrored = true, nowMs = performance.now() }) {
+  update({
+    poseResult,
+    videoW,
+    videoH,
+    stageW,
+    stageH,
+    mirrored = true,
+    safeBounds = null,
+    nowMs = performance.now()
+  }) {
+    const topSafe = safeBounds?.topPx ?? Math.max(96, stageH * 0.16);
+    const bottomSafe = safeBounds?.bottomPx ?? Math.min(stageH - 220, stageH * 0.66);
+    const safeMidY = topSafe + (bottomSafe - topSafe) * 0.48;
+
     const landmarks = poseResult?.landmarks?.[0];
     let trackedThisFrame = false;
 
@@ -337,7 +351,7 @@ export class ChestTryOnController {
       const lsVis = leftShoulder.visibility ?? 1;
       const rsVis = rightShoulder.visibility ?? 1;
 
-      if (lsVis > 0.35 && rsVis > 0.35) {
+      if (lsVis > 0.42 && rsVis > 0.42) {
         const ls = this._landmarkToStagePx(leftShoulder, {
           videoW,
           videoH,
@@ -357,7 +371,7 @@ export class ChestTryOnController {
         const sdy = rs.y - ls.y;
         const shoulderWidthPx = Math.hypot(sdx, sdy);
 
-        if (shoulderWidthPx > stageW * 0.12) {
+        if (shoulderWidthPx > stageW * 0.14) {
           trackedThisFrame = true;
           this.lastPoseSeenMs = nowMs;
 
@@ -372,7 +386,7 @@ export class ChestTryOnController {
           // Refine downward torso vector using hips (23, 24) when clearly visible
           const leftHip = landmarks[23];
           const rightHip = landmarks[24];
-          if (leftHip && rightHip && (leftHip.visibility ?? 0) > 0.45 && (rightHip.visibility ?? 0) > 0.45) {
+          if (leftHip && rightHip && (leftHip.visibility ?? 0) > 0.5 && (rightHip.visibility ?? 0) > 0.5) {
             const lh = this._landmarkToStagePx(leftHip, { videoW, videoH, stageW, stageH, mirrored });
             const rh = this._landmarkToStagePx(rightHip, { videoW, videoH, stageW, stageH, mirrored });
             const shoulderMidX = (ls.x + rs.x) * 0.5;
@@ -393,14 +407,25 @@ export class ChestTryOnController {
             }
           }
 
-          // Upper-left chest placement (wearer's left chest, ~27% inward from left shoulder, ~39% down)
-          const targetX = ls.x + 0.27 * sdx + 0.39 * shoulderWidthPx * downX;
-          const targetY = ls.y + 0.27 * sdy + 0.39 * shoulderWidthPx * downY;
-          const targetWidthPx = clamp(shoulderWidthPx * 0.38, 76, stageW * 0.48);
+          // Upper-left chest placement (wearer's left chest, ~27% inward from left shoulder, ~36% down)
+          const targetWidthPx = clamp(shoulderWidthPx * 0.34, 80, Math.min(156, stageW * 0.40));
+          const halfH = (targetWidthPx / Math.max(0.25, this.motifAspect)) * 0.5;
+          const halfW = targetWidthPx * 0.5;
+
+          const rawTargetX = ls.x + 0.27 * sdx + 0.36 * shoulderWidthPx * downX;
+          const rawTargetY = ls.y + 0.27 * sdy + 0.36 * shoulderWidthPx * downY;
+
+          // Keep auto-tracked anchor inside unobstructed chest viewport (never behind top pill or bottom HUD)
+          const targetX = clamp(rawTargetX, halfW + 14, stageW - halfW - 14);
+          const targetY = clamp(
+            rawTargetY,
+            topSafe + halfH + 8,
+            Math.max(topSafe + halfH + 8, bottomSafe - halfH - 8)
+          );
 
           // Subtle natural shoulder tilt (keep within gentle bounds)
-          let tiltRad = Math.atan2(downX, downY);
-          const targetTiltDeg = clamp((-tiltRad * 180) / Math.PI * 0.55, -18, 18);
+          const tiltRad = Math.atan2(downX, downY);
+          const targetTiltDeg = clamp((-tiltRad * 180) / Math.PI * 0.45, -14, 14);
 
           if (this.anchorX === null || this.anchorY === null) {
             this.anchorX = targetX;
@@ -408,23 +433,33 @@ export class ChestTryOnController {
             this.baseWidthPx = targetWidthPx;
             this.shoulderTiltDeg = targetTiltDeg;
           } else {
-            const smooth = 0.2;
-            this.anchorX += smooth * (targetX - this.anchorX);
-            this.anchorY += smooth * (targetY - this.anchorY);
-            this.baseWidthPx += 0.14 * (targetWidthPx - this.baseWidthPx);
-            this.shoulderTiltDeg += 0.16 * (targetTiltDeg - this.shoulderTiltDeg);
+            // Deadband + slow damped step to eliminate pose jitter during head tilts/nods
+            const dx = targetX - this.anchorX;
+            const dy = targetY - this.anchorY;
+            if (Math.hypot(dx, dy) > 2.5) {
+              this.anchorX += clamp(0.09 * dx, -10, 10);
+              this.anchorY += clamp(0.09 * dy, -10, 10);
+            }
+            const dw = targetWidthPx - this.baseWidthPx;
+            if (Math.abs(dw) > 3.0) {
+              this.baseWidthPx += clamp(0.06 * dw, -4, 4);
+            }
+            const dt = targetTiltDeg - this.shoulderTiltDeg;
+            if (Math.abs(dt) > 1.8) {
+              this.shoulderTiltDeg += clamp(0.06 * dt, -1.5, 1.5);
+            }
           }
         }
       }
     }
 
-    this.hasPoseLock = trackedThisFrame || nowMs - this.lastPoseSeenMs < 1200;
+    this.hasPoseLock = trackedThisFrame || nowMs - this.lastPoseSeenMs < 1500;
 
-    // Default calm fallback chest position if no pose detected yet
+    // Default calm fallback chest position centered cleanly in the open garment zone
     if (this.anchorX === null || this.anchorY === null) {
-      this.anchorX = stageW * 0.61;
-      this.anchorY = stageH * 0.57;
-      this.baseWidthPx = clamp(stageW * 0.3, 96, 175);
+      this.anchorX = stageW * 0.50;
+      this.anchorY = safeMidY;
+      this.baseWidthPx = clamp(stageW * 0.30, 88, 152);
       this.shoulderTiltDeg = 0;
     }
 
@@ -434,7 +469,7 @@ export class ChestTryOnController {
     return {
       hasPoseLock: this.hasPoseLock,
       centerX: clamp(this.anchorX + this.dragOffsetX, 24, stageW - 24),
-      centerY: clamp(this.anchorY + this.dragOffsetY, 24, stageH - 24),
+      centerY: clamp(this.anchorY + this.dragOffsetY, topSafe + 12, Math.max(topSafe + 12, bottomSafe - 12)),
       width: renderWidth,
       height: renderHeight,
       rotationDeg: this.shoulderTiltDeg + this.userRotationDeg

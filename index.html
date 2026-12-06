@@ -18,7 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=7" />
+    <link rel="stylesheet" href="./styles.css?v=8" />
   </head>
   <body>
     <main class="viewport-shell">
@@ -65,6 +65,9 @@
             <span id="phaseLabel" class="micro-label">01 / 05</span>
           </div>
           <div class="top-bar-actions">
+            <button id="openGuideBtn" class="text-action-btn hidden" type="button" title="How to use head gestures">
+              Guide
+            </button>
             <button id="recenterHeadBtn" class="text-action-btn hidden" type="button" title="Re-calibrate upright head neutral position">
               Re-center
             </button>
@@ -103,6 +106,56 @@
           </div>
         </section>
 
+        <!-- 1b. Conceptual Onboarding / How-to-Use Overlay -->
+        <section id="onboardingView" class="modal-sheet onboarding-sheet hidden" aria-label="How to interact">
+          <div class="sheet-card onboarding-card">
+            <p class="eyebrow">How It Works</p>
+            <h2 class="sheet-heading">Tilt to Explore, Nod to Confirm</h2>
+
+            <!-- Tinder-style tilt metaphor visual demonstration (non-branded) -->
+            <div class="demo-stage" aria-hidden="true">
+              <div class="demo-choice demo-choice-left">
+                <span class="demo-choice-tag">A</span>
+                <span class="demo-choice-label">Left</span>
+              </div>
+
+              <div class="demo-head-card">
+                <div class="demo-head-icon">
+                  <span class="demo-head-ring"></span>
+                  <span class="demo-head-dot"></span>
+                </div>
+                <span class="demo-head-caption">Head Tilt</span>
+              </div>
+
+              <div class="demo-choice demo-choice-right">
+                <span class="demo-choice-tag">B</span>
+                <span class="demo-choice-label">Right</span>
+              </div>
+            </div>
+
+            <div class="onboarding-steps">
+              <div class="onboarding-step-row">
+                <span class="step-num">01</span>
+                <p class="step-text">
+                  <strong>Tilt your head</strong> left or right to highlight Option A or B. Holding briefly locks your choice.
+                </p>
+              </div>
+              <div class="onboarding-step-row">
+                <span class="step-num">02</span>
+                <p class="step-text">
+                  <strong>Nod gently</strong> or hold a <strong>slow blink</strong> to confirm, or tap any card directly.
+                </p>
+              </div>
+            </div>
+
+            <div class="sheet-actions">
+              <button id="onboardingStartBtn" class="btn-primary" type="button">
+                Got it · Start Exploring
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- 2. Quiz Overlay (Top Question + Bottom A/B Cards, Center Open for Face) -->
         <section id="quizView" class="quiz-overlay hidden">
           <div class="quiz-top-slot">
@@ -135,15 +188,23 @@
 
             <div class="options-grid">
               <button id="optionLeftBtn" class="option-card" type="button" data-side="LEFT">
-                <span class="option-tag">A · Left</span>
+                <div class="option-head">
+                  <span class="option-tag">A · Left</span>
+                  <span id="optionLeftState" class="option-state"></span>
+                </div>
                 <span id="optionLeftTitle" class="option-title"></span>
                 <span id="optionLeftSub" class="option-sub"></span>
+                <span id="optionLeftHoldBar" class="option-hold-bar" aria-hidden="true"></span>
               </button>
 
               <button id="optionRightBtn" class="option-card" type="button" data-side="RIGHT">
-                <span class="option-tag">B · Right</span>
+                <div class="option-head">
+                  <span class="option-tag">B · Right</span>
+                  <span id="optionRightState" class="option-state"></span>
+                </div>
                 <span id="optionRightTitle" class="option-title"></span>
                 <span id="optionRightSub" class="option-sub"></span>
+                <span id="optionRightHoldBar" class="option-hold-bar" aria-hidden="true"></span>
               </button>
             </div>
           </div>
@@ -152,14 +213,28 @@
         <!-- 3. Answer Feedback Overlay -->
         <section id="feedbackView" class="modal-sheet hidden">
           <div class="sheet-card">
-            <p id="feedbackBadge" class="eyebrow"></p>
+            <div class="feedback-top-row">
+              <p id="feedbackBadge" class="eyebrow"></p>
+              <div class="audio-controls" aria-label="Narration audio controls">
+                <div id="audioWave" class="audio-wave" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <button id="replayAudioBtn" class="audio-ctrl-btn" type="button" title="Replay audio explanation">
+                  Replay
+                </button>
+                <button id="muteAudioBtn" class="audio-ctrl-btn" type="button" title="Mute or unmute narration">
+                  Mute
+                </button>
+              </div>
+            </div>
+
             <h2 id="feedbackHeading" class="sheet-heading"></h2>
             <p id="feedbackNote" class="sheet-body"></p>
             <div class="sheet-actions">
               <button id="feedbackContinueBtn" class="btn-primary" type="button">
                 Continue
               </button>
-              <span class="micro-hint">Nod, slow blink, or tap to continue</span>
+              <span id="feedbackGestureHint" class="micro-hint">Playing explanation audio</span>
             </div>
           </div>
         </section>
@@ -269,6 +344,6 @@
       </div>
     </main>
 
-    <script type="module" src="./src/app.js?v=7"></script>
+    <script type="module" src="./src/app.js?v=8"></script>
   </body>
 </html>

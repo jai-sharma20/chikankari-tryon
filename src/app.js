@@ -1,7 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=7';
-import { GestureEngine } from './gestureEngine.js?v=7';
-import { ChestTryOnController } from './chestTryOnController.js?v=7';
-import { SnapCaptureService } from './snapCaptureService.js?v=7';
+import { QUIZ_DATA } from './quizData.js?v=8';
+import { GestureEngine } from './gestureEngine.js?v=8';
+import { ChestTryOnController } from './chestTryOnController.js?v=8';
+import { SnapCaptureService } from './snapCaptureService.js?v=8';
+import { AudioNarrator } from './audioNarrator.js?v=8';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -15,17 +16,23 @@ const DEFAULT_MOTIF_URL = './assets/default-motif.jpg';
 
 const STATES = {
   INTRO: 'INTRO',
+  ONBOARDING: 'ONBOARDING',
   QUIZ: 'QUIZ',
   FEEDBACK: 'FEEDBACK',
   TRYON: 'TRYON',
   REVIEW: 'REVIEW'
 };
 
+const ONBOARDING_STORAGE_KEY = 'chikankari_onboarding_seen_v1';
+
 class ChikankariDiscoveryApp {
   constructor() {
     this.gestureEngine = new GestureEngine();
     this.tryOnController = new ChestTryOnController();
     this.snapService = new SnapCaptureService();
+    this.audioNarrator = new AudioNarrator({
+      onStateChange: (audioState) => this._renderAudioUI(audioState)
+    });
 
     this.state = STATES.INTRO;
     this.questionIndex = 0;
@@ -44,7 +51,8 @@ class ChikankariDiscoveryApp {
     this.rafId = null;
     this.lastVideoTime = -1;
     this.lastTryOnTransform = null;
-    this.modalConfirmReadyAtMs = 0;
+    this.modalConfirmReadyAtMs = Infinity;
+    this.narrationFinished = true;
 
     this.isDraggingMotif = false;
     this.dragLastPos = { x: 0, y: 0 };
@@ -67,6 +75,7 @@ class ChikankariDiscoveryApp {
 
       topBar: document.getElementById('topBar'),
       phaseLabel: document.getElementById('phaseLabel'),
+      openGuideBtn: document.getElementById('openGuideBtn'),
       recenterHeadBtn: document.getElementById('recenterHeadBtn'),
       skipToTryOnBtn: document.getElementById('skipToTryOnBtn'),
 
@@ -75,6 +84,9 @@ class ChikankariDiscoveryApp {
       introPhotoInput: document.getElementById('introPhotoInput'),
       startTextileModeBtn: document.getElementById('startTextileModeBtn'),
       statusNote: document.getElementById('statusNote'),
+
+      onboardingView: document.getElementById('onboardingView'),
+      onboardingStartBtn: document.getElementById('onboardingStartBtn'),
 
       quizView: document.getElementById('quizView'),
       quizProgressFill: document.getElementById('quizProgressFill'),
@@ -88,6 +100,10 @@ class ChikankariDiscoveryApp {
       blinkRingArc: document.getElementById('blinkRingArc'),
       optionLeftBtn: document.getElementById('optionLeftBtn'),
       optionRightBtn: document.getElementById('optionRightBtn'),
+      optionLeftState: document.getElementById('optionLeftState'),
+      optionRightState: document.getElementById('optionRightState'),
+      optionLeftHoldBar: document.getElementById('optionLeftHoldBar'),
+      optionRightHoldBar: document.getElementById('optionRightHoldBar'),
       optionLeftTitle: document.getElementById('optionLeftTitle'),
       optionLeftSub: document.getElementById('optionLeftSub'),
       optionRightTitle: document.getElementById('optionRightTitle'),
@@ -95,11 +111,17 @@ class ChikankariDiscoveryApp {
 
       feedbackView: document.getElementById('feedbackView'),
       feedbackBadge: document.getElementById('feedbackBadge'),
+      audioWave: document.getElementById('audioWave'),
+      replayAudioBtn: document.getElementById('replayAudioBtn'),
+      muteAudioBtn: document.getElementById('muteAudioBtn'),
       feedbackHeading: document.getElementById('feedbackHeading'),
       feedbackNote: document.getElementById('feedbackNote'),
       feedbackContinueBtn: document.getElementById('feedbackContinueBtn'),
+      feedbackGestureHint: document.getElementById('feedbackGestureHint'),
 
       tryonView: document.getElementById('tryonView'),
+      tryonTopChipRow: document.querySelector('.tryon-top-chip-row'),
+      tryonBottomDock: document.querySelector('.tryon-bottom-dock'),
       poseStatusText: document.getElementById('poseStatusText'),
       scaleSlider: document.getElementById('scaleSlider'),
       scaleValue: document.getElementById('scaleValue'),
@@ -123,12 +145,34 @@ class ChikankariDiscoveryApp {
   }
 
   _bindEvents() {
-    this.dom.startCameraBtn.addEventListener('click', () => this.launchWithCamera());
-    this.dom.startTextileModeBtn.addEventListener('click', () => this.launchFallbackTextile());
+    this.dom.startCameraBtn.addEventListener('click', () => {
+      this.audioNarrator.unlock();
+      this.launchWithCamera();
+    });
+    this.dom.startTextileModeBtn.addEventListener('click', () => {
+      this.audioNarrator.unlock();
+      this.launchFallbackTextile();
+    });
 
     this.dom.introPhotoInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
-      if (file) this.launchWithPhoto(file);
+      if (file) {
+        this.audioNarrator.unlock();
+        this.launchWithPhoto(file);
+      }
+    });
+
+    this.dom.onboardingStartBtn.addEventListener('click', () => {
+      this.audioNarrator.unlock();
+      this._markOnboardingSeen();
+      this.gestureEngine.recalibrateNeutral();
+      this.gestureEngine.resetSelection();
+      this._setState(STATES.QUIZ);
+    });
+
+    this.dom.openGuideBtn.addEventListener('click', () => {
+      this.audioNarrator.stop();
+      this._setState(STATES.ONBOARDING);
     });
 
     this.dom.tryonPhotoInput.addEventListener('change', (e) => {
@@ -145,6 +189,7 @@ class ChikankariDiscoveryApp {
     });
 
     this.dom.skipToTryOnBtn.addEventListener('click', () => {
+      this.audioNarrator.stop();
       if (this.state === STATES.TRYON) {
         this._setState(STATES.QUIZ);
         this._renderCurrentQuestion();
@@ -156,6 +201,14 @@ class ChikankariDiscoveryApp {
     // Direct Tap/Click fallback on option cards (tap once to select, tap again to confirm)
     this.dom.optionLeftBtn.addEventListener('click', () => this._handleOptionTap('LEFT'));
     this.dom.optionRightBtn.addEventListener('click', () => this._handleOptionTap('RIGHT'));
+
+    this.dom.replayAudioBtn.addEventListener('click', () => {
+      this.audioNarrator.unlock();
+      this.audioNarrator.replay();
+    });
+    this.dom.muteAudioBtn.addEventListener('click', () => {
+      this.audioNarrator.toggleMute();
+    });
 
     this.dom.feedbackContinueBtn.addEventListener('click', () => this._advanceAfterFeedback());
 
@@ -308,7 +361,10 @@ class ChikankariDiscoveryApp {
     // Keyboard shortcuts for desktop demo convenience
     window.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      if (this.state === STATES.QUIZ) {
+      if (this.state === STATES.ONBOARDING && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        this.dom.onboardingStartBtn.click();
+      } else if (this.state === STATES.QUIZ) {
         if (e.key === 'ArrowLeft') {
           this.gestureEngine.selectedSide = 'LEFT';
           this._renderQuizSelectionUI('LEFT', 0, 'LEFT');
@@ -386,7 +442,7 @@ class ChikankariDiscoveryApp {
       this.score = 0;
       this.gestureEngine.resetSession();
       this._renderCurrentQuestion();
-      this._setState(STATES.QUIZ);
+      this._enterQuizOrOnboarding();
       this._startLoop();
     } catch (err) {
       this._setIntroStatus(
@@ -403,7 +459,7 @@ class ChikankariDiscoveryApp {
     this.questionIndex = 0;
     this.score = 0;
     this._renderCurrentQuestion();
-    this._setState(STATES.QUIZ);
+    this._enterQuizOrOnboarding();
     this._startLoop();
   }
 
@@ -420,8 +476,32 @@ class ChikankariDiscoveryApp {
     this.questionIndex = 0;
     this.score = 0;
     this._renderCurrentQuestion();
-    this._setState(STATES.QUIZ);
+    this._enterQuizOrOnboarding();
     this._startLoop();
+  }
+
+  _hasSeenOnboarding() {
+    try {
+      return window.localStorage?.getItem(ONBOARDING_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  _markOnboardingSeen() {
+    try {
+      window.localStorage?.setItem(ONBOARDING_STORAGE_KEY, '1');
+    } catch {
+      // Ignore private-browsing storage restrictions
+    }
+  }
+
+  _enterQuizOrOnboarding() {
+    if (!this._hasSeenOnboarding()) {
+      this._setState(STATES.ONBOARDING);
+    } else {
+      this._setState(STATES.QUIZ);
+    }
   }
 
   _applyFallbackPhoto(file) {
@@ -530,27 +610,43 @@ class ChikankariDiscoveryApp {
     this.dom.topBar.classList.toggle('hidden', !showTopBar);
 
     this.dom.introView.classList.toggle('hidden', nextState !== STATES.INTRO);
-    this.dom.quizView.classList.toggle('hidden', nextState !== STATES.QUIZ);
+    this.dom.onboardingView.classList.toggle('hidden', nextState !== STATES.ONBOARDING);
+    this.dom.quizView.classList.toggle(
+      'hidden',
+      nextState !== STATES.QUIZ && nextState !== STATES.ONBOARDING
+    );
     this.dom.feedbackView.classList.toggle('hidden', nextState !== STATES.FEEDBACK);
     this.dom.tryonView.classList.toggle('hidden', nextState !== STATES.TRYON);
     this.dom.reviewView.classList.toggle('hidden', nextState !== STATES.REVIEW);
 
     const showTryOnCanvas = nextState === STATES.TRYON;
     this.dom.tryonCanvas.classList.toggle('hidden', !showTryOnCanvas);
+    if (!showTryOnCanvas && this.dom.tryonCanvas.width > 0) {
+      const ctx = this.dom.tryonCanvas.getContext('2d');
+      ctx.clearRect(0, 0, this.dom.tryonCanvas.width, this.dom.tryonCanvas.height);
+    }
 
     if (nextState === STATES.QUIZ) {
       this.dom.phaseLabel.textContent = `0${this.questionIndex + 1} / 0${QUIZ_DATA.length}`;
       this.dom.skipToTryOnBtn.textContent = 'Try-On';
+      this.dom.openGuideBtn.classList.remove('hidden');
       this.dom.recenterHeadBtn.classList.toggle('hidden', !this.hasLiveVideo);
+    } else if (nextState === STATES.ONBOARDING) {
+      this.dom.phaseLabel.textContent = 'Guide';
+      this.dom.skipToTryOnBtn.textContent = 'Try-On';
+      this.dom.openGuideBtn.classList.add('hidden');
+      this.dom.recenterHeadBtn.classList.add('hidden');
     } else if (nextState === STATES.TRYON) {
       this.dom.phaseLabel.textContent = 'Virtual Try-On';
       this.dom.skipToTryOnBtn.textContent = 'Quiz';
+      this.dom.openGuideBtn.classList.add('hidden');
       this.dom.recenterHeadBtn.classList.add('hidden');
       this._resizeTryOnCanvas();
       this._syncTryOnSliders();
     } else if (nextState === STATES.FEEDBACK) {
+      this.dom.openGuideBtn.classList.add('hidden');
       this.dom.recenterHeadBtn.classList.add('hidden');
-      this.modalConfirmReadyAtMs = performance.now() + 900;
+      this.modalConfirmReadyAtMs = Infinity;
     }
   }
 
@@ -572,25 +668,61 @@ class ChikankariDiscoveryApp {
     this._renderQuizSelectionUI(null, 0, 'NONE');
   }
 
-  _renderQuizSelectionUI(selectedSide, blinkProgress, tiltCue) {
-    this.dom.optionLeftBtn.classList.toggle('is-selected', selectedSide === 'LEFT');
-    this.dom.optionRightBtn.classList.toggle('is-selected', selectedSide === 'RIGHT');
+  _renderQuizSelectionUI(
+    selectedSide,
+    blinkProgress,
+    tiltCue,
+    { latchCandidate = null, latchProgress = 0, faceDetected = true } = {}
+  ) {
+    const leftSelected = selectedSide === 'LEFT';
+    const rightSelected = selectedSide === 'RIGHT';
+    const leftHolding = !leftSelected && latchCandidate === 'LEFT' && latchProgress > 0;
+    const rightHolding = !rightSelected && latchCandidate === 'RIGHT' && latchProgress > 0;
 
-    this.dom.cueLeftArrow.classList.toggle('is-lit', selectedSide === 'LEFT' || tiltCue === 'LEFT');
-    this.dom.cueRightArrow.classList.toggle(
-      'is-lit',
-      selectedSide === 'RIGHT' || tiltCue === 'RIGHT'
-    );
+    this.dom.optionLeftBtn.classList.toggle('is-selected', leftSelected);
+    this.dom.optionRightBtn.classList.toggle('is-selected', rightSelected);
+    this.dom.optionLeftBtn.classList.toggle('is-holding', leftHolding);
+    this.dom.optionRightBtn.classList.toggle('is-holding', rightHolding);
+
+    this.dom.optionLeftState.textContent = leftSelected
+      ? 'Selected'
+      : leftHolding
+      ? 'Hold…'
+      : '';
+    this.dom.optionRightState.textContent = rightSelected
+      ? 'Selected'
+      : rightHolding
+      ? 'Hold…'
+      : '';
+
+    this.dom.optionLeftHoldBar.style.width = leftSelected
+      ? '100%'
+      : leftHolding
+      ? `${Math.round(latchProgress * 100)}%`
+      : '0%';
+    this.dom.optionRightHoldBar.style.width = rightSelected
+      ? '100%'
+      : rightHolding
+      ? `${Math.round(latchProgress * 100)}%`
+      : '0%';
+
+    this.dom.cueLeftArrow.classList.toggle('is-lit', leftSelected || tiltCue === 'LEFT');
+    this.dom.cueRightArrow.classList.toggle('is-lit', rightSelected || tiltCue === 'RIGHT');
 
     if (!this.hasLiveVideo) {
       this.dom.gestureCueText.textContent = selectedSide
         ? 'Tap selected card again to confirm'
         : 'Tap an option card to select';
+    } else if (!faceDetected) {
+      this.dom.gestureCueText.textContent = 'Center face in good light';
+    } else if (leftHolding || rightHolding) {
+      const targetLabel = latchCandidate === 'LEFT' ? 'A' : 'B';
+      this.dom.gestureCueText.textContent = `Hold tilt to select ${targetLabel}…`;
     } else if (selectedSide === null) {
-      this.dom.gestureCueText.textContent = 'Tilt head left or right to choose';
+      this.dom.gestureCueText.textContent = 'Tilt head left or right to explore';
     } else {
       const sideLabel = selectedSide === 'LEFT' ? 'A' : 'B';
-      this.dom.gestureCueText.textContent = `Option ${sideLabel} locked · Nod or slow blink to confirm`;
+      this.dom.gestureCueText.textContent = `Option ${sideLabel} selected · Nod or slow blink to confirm`;
     }
 
     if (blinkProgress > 0.02) {
@@ -615,6 +747,7 @@ class ChikankariDiscoveryApp {
   }
 
   _confirmQuizChoice(side) {
+    if (this.state !== STATES.QUIZ) return;
     const q = QUIZ_DATA[this.questionIndex];
     const isCorrect = side === q.correctSide;
     if (isCorrect) this.score += 1;
@@ -629,10 +762,33 @@ class ChikankariDiscoveryApp {
       : `Actually: ${correctLabel}`;
     this.dom.feedbackNote.textContent = q.culturalNote;
 
+    this.narrationFinished = false;
     this._setState(STATES.FEEDBACK);
+    this.audioNarrator.play(q.audioSrc, `${correctLabel}. ${q.culturalNote}`);
+  }
+
+  _renderAudioUI({ isPlaying, isMuted, hasFinished }) {
+    this.narrationFinished = Boolean(hasFinished);
+    this.dom.audioWave.classList.toggle('is-playing', Boolean(isPlaying && !isMuted));
+    this.dom.muteAudioBtn.classList.toggle('is-muted', Boolean(isMuted));
+    this.dom.muteAudioBtn.textContent = isMuted ? 'Unmute' : 'Mute';
+
+    if (this.state === STATES.FEEDBACK) {
+      if (isPlaying && !isMuted) {
+        this.modalConfirmReadyAtMs = Infinity;
+        this.dom.feedbackGestureHint.textContent =
+          'Playing explanation · Tap Continue anytime to skip';
+      } else if (hasFinished) {
+        this.modalConfirmReadyAtMs = performance.now() + 450;
+        this.dom.feedbackGestureHint.textContent = isMuted
+          ? 'Audio muted · Nod, slow blink, or tap Continue'
+          : 'Explanation finished · Nod, slow blink, or tap Continue';
+      }
+    }
   }
 
   _advanceAfterFeedback() {
+    this.audioNarrator.stop();
     this._goNextQuestionOrTryOn();
   }
 
@@ -708,14 +864,18 @@ class ChikankariDiscoveryApp {
           allowSelection: true,
           allowConfirm: true
         });
-        this._renderQuizSelectionUI(g.selectedSide, g.blinkProgress, g.tiltCue);
+        this._renderQuizSelectionUI(g.selectedSide, g.blinkProgress, g.tiltCue, {
+          latchCandidate: g.latchCandidate,
+          latchProgress: g.latchProgress,
+          faceDetected: g.faceDetected
+        });
 
         if (g.confirmed && g.selectedSide) {
           this._confirmQuizChoice(g.selectedSide);
         }
       } else {
-        // Allow nod or slow/double blink to advance Feedback modal after cooldown
-        const canModalConfirm = nowMs >= this.modalConfirmReadyAtMs;
+        // Do not advance until narration finishes (unless user explicitly taps Continue)
+        const canModalConfirm = this.narrationFinished && nowMs >= this.modalConfirmReadyAtMs;
         if (this.gestureEngine.selectedSide === null) {
           this.gestureEngine.selectedSide = 'LEFT'; // Virtual latch solely for modal confirm
         }
@@ -744,6 +904,7 @@ class ChikankariDiscoveryApp {
 
       const stageW = this.dom.arStage.clientWidth || 360;
       const stageH = this.dom.arStage.clientHeight || 640;
+      const safeBounds = this._measureTryOnSafeBounds(stageH);
 
       const transform = this.tryOnController.update({
         poseResult,
@@ -752,6 +913,7 @@ class ChikankariDiscoveryApp {
         stageW,
         stageH,
         mirrored: this.mirrored,
+        safeBounds,
         nowMs
       });
 
@@ -766,6 +928,32 @@ class ChikankariDiscoveryApp {
         this.dom.poseStatusText.textContent = 'Drag motif onto garment · Adjust scale & angle';
       }
     }
+  }
+
+  _measureTryOnSafeBounds(stageH) {
+    const stageRect = this.dom.arStage.getBoundingClientRect();
+    let topPx = Math.max(96, stageH * 0.16);
+    let bottomPx = Math.min(stageH - 220, stageH * 0.66);
+
+    if (stageRect.height > 0) {
+      if (this.dom.tryonTopChipRow) {
+        const chipRect = this.dom.tryonTopChipRow.getBoundingClientRect();
+        if (chipRect.height > 0) {
+          topPx = Math.max(topPx, chipRect.bottom - stageRect.top + 8);
+        }
+      }
+      if (this.dom.tryonBottomDock) {
+        const dockRect = this.dom.tryonBottomDock.getBoundingClientRect();
+        if (dockRect.height > 0) {
+          bottomPx = Math.min(bottomPx, dockRect.top - stageRect.top - 8);
+        }
+      }
+    }
+
+    return {
+      topPx,
+      bottomPx: Math.max(topPx + 120, bottomPx)
+    };
   }
 
   _renderTryOnCanvas(transform, stageW, stageH) {
