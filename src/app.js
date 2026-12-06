@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=10';
-import { GestureEngine } from './gestureEngine.js?v=10';
-import { ChestTryOnController } from './chestTryOnController.js?v=10';
-import { SnapCaptureService } from './snapCaptureService.js?v=10';
-import { AudioNarrator } from './audioNarrator.js?v=10';
+import { QUIZ_DATA } from './quizData.js?v=11';
+import { GestureEngine } from './gestureEngine.js?v=11';
+import { ChestTryOnController } from './chestTryOnController.js?v=11';
+import { SnapCaptureService } from './snapCaptureService.js?v=11';
+import { AudioNarrator } from './audioNarrator.js?v=11';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -40,7 +40,6 @@ class ChikankariDiscoveryApp {
     this.includeStamp = true;
 
     this.hasLiveVideo = false;
-    this.hasFallbackImage = false;
     this.facingMode = 'user';
     this.mirrored = true;
     this.controlsExpanded = false;
@@ -70,8 +69,6 @@ class ChikankariDiscoveryApp {
     this.dom = {
       arStage: document.getElementById('arStage'),
       webcamVideo: document.getElementById('webcamVideo'),
-      fallbackPhoto: document.getElementById('fallbackPhoto'),
-      textileFallbackCard: document.getElementById('textileFallbackCard'),
       tryonCanvas: document.getElementById('tryonCanvas'),
       shutterFlash: document.getElementById('shutterFlash'),
 
@@ -84,8 +81,6 @@ class ChikankariDiscoveryApp {
 
       introView: document.getElementById('introView'),
       startCameraBtn: document.getElementById('startCameraBtn'),
-      introPhotoInput: document.getElementById('introPhotoInput'),
-      startTextileModeBtn: document.getElementById('startTextileModeBtn'),
       statusNote: document.getElementById('statusNote'),
 
       onboardingView: document.getElementById('onboardingView'),
@@ -135,8 +130,6 @@ class ChikankariDiscoveryApp {
       rotateSlider: document.getElementById('rotateSlider'),
       rotateValue: document.getElementById('rotateValue'),
       motifUploadInput: document.getElementById('motifUploadInput'),
-      fallbackPhotoLabel: document.getElementById('fallbackPhotoLabel'),
-      tryonPhotoInput: document.getElementById('tryonPhotoInput'),
       stampToggleBtn: document.getElementById('stampToggleBtn'),
       resetMotifBtn: document.getElementById('resetMotifBtn'),
       backToQuizBtn: document.getElementById('backToQuizBtn'),
@@ -156,18 +149,6 @@ class ChikankariDiscoveryApp {
       this.audioNarrator.unlock();
       this.launchWithCamera();
     });
-    this.dom.startTextileModeBtn.addEventListener('click', () => {
-      this.audioNarrator.unlock();
-      this.launchFallbackTextile();
-    });
-
-    this.dom.introPhotoInput.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        this.audioNarrator.unlock();
-        this.launchWithPhoto(file);
-      }
-    });
 
     this.dom.onboardingStartBtn.addEventListener('click', () => {
       this.audioNarrator.unlock();
@@ -186,11 +167,6 @@ class ChikankariDiscoveryApp {
     this.dom.openGuideBtn.addEventListener('click', () => {
       this.audioNarrator.stop();
       this._setState(STATES.ONBOARDING);
-    });
-
-    this.dom.tryonPhotoInput.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) this._applyFallbackPhoto(file);
     });
 
     this.dom.recenterHeadBtn.addEventListener('click', () => {
@@ -441,15 +417,11 @@ class ChikankariDiscoveryApp {
       await this.dom.webcamVideo.play();
 
       this.hasLiveVideo = true;
-      this.hasFallbackImage = false;
       this.facingMode = 'user';
       this.mirrored = true;
 
       this.dom.webcamVideo.classList.add('is-mirrored');
       this.dom.webcamVideo.classList.remove('hidden');
-      this.dom.fallbackPhoto.classList.add('hidden');
-      this.dom.textileFallbackCard.classList.add('hidden');
-      this.dom.fallbackPhotoLabel.classList.add('hidden');
 
       await this._ensureMediaPipeModels();
 
@@ -461,38 +433,12 @@ class ChikankariDiscoveryApp {
       this._startLoop();
     } catch (err) {
       this._setIntroStatus(
-        'Camera access unavailable. You can upload a portrait photo or preview on textile.'
+        'Camera access is required. Please allow camera permissions and try again.'
       );
       this.dom.startCameraBtn.disabled = false;
       this.dom.startCameraBtn.textContent = 'Begin with Camera';
-      console.warn('Camera startup fallback:', err?.message || err);
+      console.warn('Camera startup error:', err?.message || err);
     }
-  }
-
-  launchWithPhoto(file) {
-    this._applyFallbackPhoto(file);
-    this.questionIndex = 0;
-    this.score = 0;
-    this._renderCurrentQuestion();
-    this._enterQuizOrOnboarding();
-    this._startLoop();
-  }
-
-  launchFallbackTextile() {
-    this.hasLiveVideo = false;
-    this.hasFallbackImage = false;
-    this.mirrored = false;
-
-    this.dom.webcamVideo.classList.add('hidden');
-    this.dom.fallbackPhoto.classList.add('hidden');
-    this.dom.textileFallbackCard.classList.remove('hidden');
-    this.dom.fallbackPhotoLabel.classList.remove('hidden');
-
-    this.questionIndex = 0;
-    this.score = 0;
-    this._renderCurrentQuestion();
-    this._enterQuizOrOnboarding();
-    this._startLoop();
   }
 
   _hasSeenOnboarding() {
@@ -517,21 +463,6 @@ class ChikankariDiscoveryApp {
     } else {
       this._setState(STATES.QUIZ);
     }
-  }
-
-  _applyFallbackPhoto(file) {
-    const url = URL.createObjectURL(file);
-    this.dom.fallbackPhoto.onload = () => URL.revokeObjectURL(url);
-    this.dom.fallbackPhoto.src = url;
-
-    this.hasLiveVideo = false;
-    this.hasFallbackImage = true;
-    this.mirrored = false;
-
-    this.dom.webcamVideo.classList.add('hidden');
-    this.dom.textileFallbackCard.classList.add('hidden');
-    this.dom.fallbackPhoto.classList.remove('hidden');
-    this.dom.fallbackPhotoLabel.classList.remove('hidden');
   }
 
   /**
@@ -1106,9 +1037,7 @@ class ChikankariDiscoveryApp {
 
     const result = await this.snapService.capture({
       videoEl: this.dom.webcamVideo,
-      fallbackImageEl: this.dom.fallbackPhoto,
       hasLiveVideo: this.hasLiveVideo,
-      hasFallbackImage: this.hasFallbackImage,
       mirrored: this.mirrored,
       stageW,
       stageH,

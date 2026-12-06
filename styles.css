@@ -296,33 +296,6 @@ body {
   }
 }
 
-/* Plain Alabaster Textile Fallback Card */
-.textile-fallback {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-alabaster);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 68px 24px 24px;
-}
-
-.textile-fallback-inner {
-  width: 100%;
-  padding: 18px 20px;
-  background: var(--surface-white);
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  text-align: center;
-}
-
-.textile-fallback-note {
-  margin-top: 8px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--taupe);
-}
-
 /* Typography utilities */
 .eyebrow {
   font-family: var(--font-sans);
@@ -575,12 +548,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.intro-secondary-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 .status-note {

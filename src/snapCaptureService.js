@@ -16,9 +16,7 @@ export class SnapCaptureService {
    */
   async capture({
     videoEl,
-    fallbackImageEl,
     hasLiveVideo,
-    hasFallbackImage,
     mirrored = true,
     stageW,
     stageH,
@@ -37,28 +35,9 @@ export class SnapCaptureService {
     // 1. Background / Source Layer (matching CSS object-fit: cover)
     if (hasLiveVideo && videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
       this._drawCoverSource(ctx, videoEl, videoEl.videoWidth, videoEl.videoHeight, outW, outH, mirrored);
-    } else if (hasFallbackImage && fallbackImageEl && fallbackImageEl.naturalWidth > 0) {
-      this._drawCoverSource(
-        ctx,
-        fallbackImageEl,
-        fallbackImageEl.naturalWidth,
-        fallbackImageEl.naturalHeight,
-        outW,
-        outH,
-        false
-      );
     } else {
-      // Plain off-white alabaster textile fallback card
       ctx.fillStyle = '#FAF8F8';
       ctx.fillRect(0, 0, outW, outH);
-      ctx.strokeStyle = 'rgba(107, 29, 46, 0.14)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(48, 48, outW - 96, outH - 96);
-
-      ctx.fillStyle = '#7A686C';
-      ctx.font = '500 24px "DM Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('MULMUL TEXTILE PREVIEW', outW / 2, outH * 0.24);
     }
 
     // 2. Embroidery Motif Layer (scaled cleanly from stage CSS pixels -> 1080x1920)
