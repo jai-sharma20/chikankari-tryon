@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=11';
-import { GestureEngine } from './gestureEngine.js?v=11';
-import { ChestTryOnController } from './chestTryOnController.js?v=11';
-import { SnapCaptureService } from './snapCaptureService.js?v=11';
-import { AudioNarrator } from './audioNarrator.js?v=11';
+import { QUIZ_DATA } from './quizData.js?v=12';
+import { GestureEngine } from './gestureEngine.js?v=12';
+import { ChestTryOnController } from './chestTryOnController.js?v=12';
+import { SnapCaptureService } from './snapCaptureService.js?v=12';
+import { AudioNarrator } from './audioNarrator.js?v=12';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -592,6 +592,9 @@ class ChikankariDiscoveryApp {
       this.dom.recenterHeadBtn.classList.add('hidden');
       this._resizeTryOnCanvas();
       this._syncTryOnSliders();
+      if (!this.tryOnController.motifCanvas) {
+        this._preloadDefaultMotif();
+      }
     } else if (nextState === STATES.FEEDBACK) {
       this.dom.switchCameraBtn.classList.add('hidden');
       this.dom.openGuideBtn.classList.add('hidden');

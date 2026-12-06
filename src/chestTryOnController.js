@@ -76,7 +76,9 @@ export class ChestTryOnController {
   _loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => resolve(img);
       img.onerror = () => reject(new Error('Could not load motif image.'));
       img.src = url;
@@ -99,7 +101,12 @@ export class ChestTryOnController {
     const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(img, 0, 0, w, h);
 
-    const imgData = ctx.getImageData(0, 0, w, h);
+    let imgData;
+    try {
+      imgData = ctx.getImageData(0, 0, w, h);
+    } catch {
+      return srcCanvas;
+    }
     const data = imgData.data;
 
     // 1. Check if image already has meaningful alpha transparency
