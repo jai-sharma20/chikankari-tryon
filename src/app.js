@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=13';
-import { GestureEngine } from './gestureEngine.js?v=13';
-import { ChestTryOnController } from './chestTryOnController.js?v=13';
-import { SnapCaptureService } from './snapCaptureService.js?v=13';
-import { AudioNarrator } from './audioNarrator.js?v=13';
+import { QUIZ_DATA } from './quizData.js?v=14';
+import { GestureEngine } from './gestureEngine.js?v=14';
+import { ChestTryOnController } from './chestTryOnController.js?v=14';
+import { SnapCaptureService } from './snapCaptureService.js?v=14';
+import { AudioNarrator } from './audioNarrator.js?v=14';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -23,8 +23,6 @@ const STATES = {
   REVIEW: 'REVIEW'
 };
 
-const ONBOARDING_STORAGE_KEY = 'chikankari_onboarding_seen_v1';
-
 class ChikankariDiscoveryApp {
   constructor() {
     this.gestureEngine = new GestureEngine();
@@ -43,6 +41,7 @@ class ChikankariDiscoveryApp {
     this.facingMode = 'user';
     this.mirrored = true;
     this.controlsExpanded = false;
+    this.hasSeenOnboarding = false;
 
     this.faceLandmarker = null;
     this.poseLandmarker = null;
@@ -461,19 +460,11 @@ class ChikankariDiscoveryApp {
   }
 
   _hasSeenOnboarding() {
-    try {
-      return window.localStorage?.getItem(ONBOARDING_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
+    return this.hasSeenOnboarding;
   }
 
   _markOnboardingSeen() {
-    try {
-      window.localStorage?.setItem(ONBOARDING_STORAGE_KEY, '1');
-    } catch {
-      // Ignore private-browsing storage restrictions
-    }
+    this.hasSeenOnboarding = true;
   }
 
   _enterQuizOrOnboarding() {
