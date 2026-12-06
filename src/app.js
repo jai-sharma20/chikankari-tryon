@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=12';
-import { GestureEngine } from './gestureEngine.js?v=12';
-import { ChestTryOnController } from './chestTryOnController.js?v=12';
-import { SnapCaptureService } from './snapCaptureService.js?v=12';
-import { AudioNarrator } from './audioNarrator.js?v=12';
+import { QUIZ_DATA } from './quizData.js?v=13';
+import { GestureEngine } from './gestureEngine.js?v=13';
+import { ChestTryOnController } from './chestTryOnController.js?v=13';
+import { SnapCaptureService } from './snapCaptureService.js?v=13';
+import { AudioNarrator } from './audioNarrator.js?v=13';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -89,6 +89,9 @@ class ChikankariDiscoveryApp {
       quizView: document.getElementById('quizView'),
       quizProgressFill: document.getElementById('quizProgressFill'),
       questionEyebrow: document.getElementById('questionEyebrow'),
+      questionAudioWave: document.getElementById('questionAudioWave'),
+      replayQuestionAudioBtn: document.getElementById('replayQuestionAudioBtn'),
+      muteQuestionAudioBtn: document.getElementById('muteQuestionAudioBtn'),
       questionText: document.getElementById('questionText'),
       gestureCueBar: document.getElementById('gestureCueBar'),
       cueLeftArrow: document.getElementById('cueLeftArrow'),
@@ -191,9 +194,25 @@ class ChikankariDiscoveryApp {
     this.dom.optionLeftBtn.addEventListener('click', () => this._handleOptionTap('LEFT'));
     this.dom.optionRightBtn.addEventListener('click', () => this._handleOptionTap('RIGHT'));
 
+    this.dom.replayQuestionAudioBtn.addEventListener('click', () => {
+      this.audioNarrator.unlock();
+      if (this.audioNarrator.isMuted) {
+        this.audioNarrator.isMuted = false;
+      }
+      this._playCurrentQuestionAudio();
+    });
+    this.dom.muteQuestionAudioBtn.addEventListener('click', () => {
+      this.audioNarrator.toggleMute();
+    });
+
     this.dom.replayAudioBtn.addEventListener('click', () => {
       this.audioNarrator.unlock();
-      this.audioNarrator.replay();
+      const q = QUIZ_DATA[this.questionIndex];
+      const correctLabel = q.correctSide === 'LEFT' ? q.optionA.label : q.optionB.label;
+      if (this.audioNarrator.isMuted) {
+        this.audioNarrator.isMuted = false;
+      }
+      this.audioNarrator.play(q.audioSrc, `${correctLabel}. ${q.culturalNote}`);
     });
     this.dom.muteAudioBtn.addEventListener('click', () => {
       this.audioNarrator.toggleMute();
@@ -578,6 +597,7 @@ class ChikankariDiscoveryApp {
       this.dom.switchCameraBtn.classList.toggle('hidden', !this.hasLiveVideo);
       this.dom.openGuideBtn.classList.remove('hidden');
       this.dom.recenterHeadBtn.classList.toggle('hidden', !this.hasLiveVideo);
+      this._playCurrentQuestionAudio();
     } else if (nextState === STATES.ONBOARDING) {
       this.dom.phaseLabel.textContent = 'Guide';
       this.dom.skipToTryOnBtn.textContent = 'Try-On';
@@ -784,14 +804,26 @@ class ChikankariDiscoveryApp {
     this.audioNarrator.play(q.audioSrc, `${correctLabel}. ${q.culturalNote}`);
   }
 
+  _playCurrentQuestionAudio() {
+    const q = QUIZ_DATA[this.questionIndex];
+    if (!q) return;
+    this.audioNarrator.play(q.questionAudioSrc, q.question);
+  }
+
   _renderAudioUI({ isPlaying, isMuted, hasFinished }) {
     this.narrationFinished = Boolean(hasFinished);
-    this.dom.audioWave.classList.toggle('is-playing', Boolean(isPlaying && !isMuted));
+    const activeWave = Boolean(isPlaying && !isMuted);
+
+    this.dom.questionAudioWave.classList.toggle('is-playing', activeWave && this.state === STATES.QUIZ);
+    this.dom.muteQuestionAudioBtn.classList.toggle('is-muted', Boolean(isMuted));
+    this.dom.muteQuestionAudioBtn.textContent = isMuted ? 'Unmute' : 'Mute';
+
+    this.dom.audioWave.classList.toggle('is-playing', activeWave && this.state === STATES.FEEDBACK);
     this.dom.muteAudioBtn.classList.toggle('is-muted', Boolean(isMuted));
     this.dom.muteAudioBtn.textContent = isMuted ? 'Unmute' : 'Mute';
 
     if (this.state === STATES.FEEDBACK) {
-      if (isPlaying && !isMuted) {
+      if (activeWave) {
         this.modalConfirmReadyAtMs = Infinity;
         this.dom.feedbackGestureHint.textContent =
           'Playing explanation · Tap Continue anytime to skip';

@@ -14,6 +14,7 @@ export class AudioNarrator {
     this.isPlaying = false;
     this.hasFinished = true;
     this.currentSrc = null;
+    this._loadedSrc = null;
     this.currentFallbackText = '';
     this.unlocked = false;
     this._playToken = 0;
@@ -110,7 +111,12 @@ export class AudioNarrator {
 
     try {
       this.audio.muted = false;
-      this.audio.src = src;
+      if (this._loadedSrc === src && this.audio.readyState >= 1) {
+        this.audio.currentTime = 0;
+      } else {
+        this._loadedSrc = src;
+        this.audio.src = src;
+      }
       await this.audio.play();
       if (token !== this._playToken) {
         this.audio.pause();

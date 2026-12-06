@@ -203,6 +203,7 @@ export const QUIZ_DATA = [
       sub: 'Early medieval Thanjavur'
     },
     correctSide: 'LEFT',
+    questionAudioSrc: './assets/audio/q1_q.mp3',
     audioSrc: './assets/audio/q1.mp3',
     culturalNote:
       'Under the Nawabs of Awadh, white-on-white Chikankari flourished as cool, breathable courtly attire, championed by Empress Nur Jahan and refined in Lucknow’s royal karkhanas.',
@@ -221,6 +222,7 @@ export const QUIZ_DATA = [
       sub: 'Crossed threads behind muslin'
     },
     correctSide: 'RIGHT',
+    questionAudioSrc: './assets/audio/q2_q.mp3',
     audioSrc: './assets/audio/q2.mp3',
     culturalNote:
       'Bakhiya is worked on the underside of translucent fabric with crisscrossing herringbone stitches, leaving only delicate backstitched outlines and a soft shadow visible on the front.',
@@ -239,6 +241,7 @@ export const QUIZ_DATA = [
       sub: 'Long glossy parallel floats'
     },
     correctSide: 'LEFT',
+    questionAudioSrc: './assets/audio/q3_q.mp3',
     audioSrc: './assets/audio/q3.mp3',
     culturalNote:
       'Named after millet grains (jowar), Phanda forms compact embossed knots that add sculptural relief to flower centers and delicate vine buds.',
@@ -257,6 +260,7 @@ export const QUIZ_DATA = [
       sub: 'Warp & weft parted, never cut'
     },
     correctSide: 'RIGHT',
+    questionAudioSrc: './assets/audio/q4_q.mp3',
     audioSrc: './assets/audio/q4.mp3',
     culturalNote:
       'True Lucknowi Jaali never cuts the cloth. Artisans gently pry warp and weft threads apart with a needle and bind them into airy geometric meshes.',
@@ -275,6 +279,7 @@ export const QUIZ_DATA = [
       sub: 'Dense silk-and-zari twill'
     },
     correctSide: 'LEFT',
+    questionAudioSrc: './assets/audio/q5_q.mp3',
     audioSrc: './assets/audio/q5.mp3',
     culturalNote:
       'Featherlight cotton mulmul gives shadow-work stitches room to breathe and glow, turning Lucknow’s warm summers into an effortless veil of white-on-white craft.',
