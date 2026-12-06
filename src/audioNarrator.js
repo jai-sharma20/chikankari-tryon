@@ -111,7 +111,6 @@ export class AudioNarrator {
     try {
       this.audio.muted = false;
       this.audio.src = src;
-      this.audio.currentTime = 0;
       await this.audio.play();
       if (token !== this._playToken) {
         this.audio.pause();

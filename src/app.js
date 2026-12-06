@@ -1,8 +1,8 @@
-import { QUIZ_DATA } from './quizData.js?v=9';
-import { GestureEngine } from './gestureEngine.js?v=9';
-import { ChestTryOnController } from './chestTryOnController.js?v=9';
-import { SnapCaptureService } from './snapCaptureService.js?v=9';
-import { AudioNarrator } from './audioNarrator.js?v=9';
+import { QUIZ_DATA } from './quizData.js?v=10';
+import { GestureEngine } from './gestureEngine.js?v=10';
+import { ChestTryOnController } from './chestTryOnController.js?v=10';
+import { SnapCaptureService } from './snapCaptureService.js?v=10';
+import { AudioNarrator } from './audioNarrator.js?v=10';
 
 const MEDIAPIPE_WASM_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
@@ -704,8 +704,10 @@ class ChikankariDiscoveryApp {
       this.dom.webcamVideo.srcObject = newStream;
       await this.dom.webcamVideo.play();
 
-      this.facingMode = nextMode;
-      this.mirrored = nextMode === 'user';
+      const activeTrack = newStream.getVideoTracks()[0];
+      const detectedFacing = activeTrack?.getSettings?.().facingMode;
+      this.facingMode = detectedFacing || nextMode;
+      this.mirrored = this.facingMode !== 'environment';
       this.dom.webcamVideo.classList.toggle('is-mirrored', this.mirrored);
       this.lastVideoTime = -1;
 
@@ -1088,6 +1090,19 @@ class ChikankariDiscoveryApp {
 
     const stageW = this.dom.arStage.clientWidth || 360;
     const stageH = this.dom.arStage.clientHeight || 640;
+
+    if (!this.lastTryOnTransform) {
+      this.lastTryOnTransform = this.tryOnController.update({
+        poseResult: null,
+        videoW: this.dom.webcamVideo.videoWidth || 0,
+        videoH: this.dom.webcamVideo.videoHeight || 0,
+        stageW,
+        stageH,
+        mirrored: this.mirrored,
+        safeBounds: this._measureTryOnSafeBounds(stageH),
+        nowMs: performance.now()
+      });
+    }
 
     const result = await this.snapService.capture({
       videoEl: this.dom.webcamVideo,
